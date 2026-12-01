@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.21)
+project(wifi_manager LANGUAGES C)
+
+# Aus src/main.c entsteht unter Windows die Datei wifi-manager.exe.
+add_executable(wifi-manager src/main.c)
+
+# Der Quellcode verwendet den C11-Standard.
+target_compile_features(wifi-manager PRIVATE c_std_11)
+
+if(MSVC)
+    # Wie beim bisherigen cl-Aufruf aktivieren wir Warnstufe 4.
+    target_compile_options(wifi-manager PRIVATE /W4)
+endif()
