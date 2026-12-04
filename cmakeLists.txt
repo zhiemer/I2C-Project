@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
 project(wifi_manager LANGUAGES C)
 
-# Aus src/main.c entsteht unter Windows die Datei wifi-manager.exe.
-add_executable(wifi-manager src/main.c)
+# Aus SOURCES entsteht unter Windows die Datei wifi-manager.exe.
+set(SOURCES src/cli.c)
+
+add_executable(wifi-manager ${SOURCES})
 
 # Der Quellcode verwendet den C11-Standard.
 target_compile_features(wifi-manager PRIVATE c_std_11)
