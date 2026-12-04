@@ -55,3 +55,7 @@ dkms.conf
 *.dwo
 
 *build/
+
+#CLION-IDEA
+.idea
+cmake-build-debug-visual-studio
