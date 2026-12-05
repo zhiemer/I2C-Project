@@ -8,7 +8,7 @@ enum ArgumentType {
   FLAG
 };
 
-typedef void (*HandlerFunction)();
+typedef void (*HandlerFunction)(void *);
 
 struct Argument {
   const char *param;
@@ -18,7 +18,7 @@ struct Argument {
   const HandlerFunction handler;
 };
 
-int parseArgs(int argc, char *argv[], struct Argument const *args, size_t argCount);
+int argHandler(int argc, char *argv[], struct Argument const *args, size_t argCount);
 int getArgument(char *arg, struct Argument const *args, size_t argCount);
 
 #endif
