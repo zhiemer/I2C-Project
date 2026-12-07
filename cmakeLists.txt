@@ -5,6 +5,7 @@ project(wifi_manager LANGUAGES C)
 set(SOURCES src/cli.c)
 
 add_executable(wifi-manager ${SOURCES})
+target_link_libraries(wifi-manager PRIVATE wlanapi)
 
 # Der Quellcode verwendet den C11-Standard.
 target_compile_features(wifi-manager PRIVATE c_std_11)
