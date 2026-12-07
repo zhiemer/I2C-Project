@@ -21,6 +21,12 @@ static void selectNetwork(void *);
 static void selectAccessPoint(void *);
 //
 
+struct HandlerContext{
+    const struct Argument *args;
+    size_t argCount;
+    const char *value; //NULL für Flags
+};
+
 int main (int argc, char *argv[]) {
     static struct Argument args[] = {
         {"--help", "-h", "Lists available options.", FLAG, help},
@@ -32,8 +38,7 @@ int main (int argc, char *argv[]) {
         {"--select-accessp", "-sa", "Select specific Access-Point", OPTION, selectAccessPoint},
     };
 
-    argHandler(argc, argv, args, ARRAY_SIZE(args));
-    return 0;
+    return argHandler(argc, argv, args, ARRAY_SIZE(args));
 }
 
 
@@ -55,7 +60,18 @@ int argHandler(int argc, char *argv[], struct Argument const *args, size_t argCo
             printf(RED "Invalid argument: %s\nUse -h to show available commands\n" RESET, argv[i]);
             continue;
         }
-        args[args_i].handler(args);
+        //args[args_i].handler(args);
+        const struct Argument *arg = &args[args_i];
+        struct HandlerContext context = {args, argCount, NULL};
+
+        if(arg->type == OPTION){
+            if(i + 1 >= argc || getArgument(argv[i+1], args, argCount) >= 0){
+                fprintf(stderr, "Missing value for %s\n", argv[i]);
+                return 1;
+            }
+            context.value = argv[++i];
+        }
+        arg->handler(&context);
     }
     return 0;
 }
@@ -83,17 +99,16 @@ int getArgument(char arg[], struct Argument const *args, size_t argCount) {
  * @param data the Argument structure array
  */
 void help(void *data) {
+    const struct HandlerContext *context = data;
+    const struct Argument *args = context->args;
     printf( "Usage: " BLUE "wifi-manager.exe " ORANGE "[OPTION]" RESET "... " GREEN "[VALUE]\n" RESET
         "CLI-Tool to manage Wifi-Connections. Select / enumerate Interfaces, Networks or Access-Points.\n\n"
         "Arguments:\n");
 
-    struct Argument *args = (struct Argument *)data;
-    int i = 0;
-    while (args[i].param != NULL) {
-    printf(ORANGE "%s" RESET ",\t " ORANGE "%-20s" GREEN" %-10s" RESET "%s \n", args[i].shortParam, args[i].param,
-        args[i].type == OPTION ? "[VALUE]" : "",
-        args[i].description);
-        i++;
+    for(size_t i = 0; i < context->argCount; ++i){
+        printf(ORANGE "%s" RESET ",\t " ORANGE "%-20s" GREEN" %-10s" RESET "%s \n", args[i].shortParam, args[i].param,
+            args[i].type == OPTION ? "[VALUE]" : "",
+            args[i].description);
     }
 }
 
@@ -133,7 +148,8 @@ void help(void *data) {
 }
 
 void selectInterface(void *data) {
-    printf("Select interface:\n");
+    const struct HandlerContext *context = data;
+    printf("Select interface: %s\n", context->value);
 }
 
 void scan(void *data) {
