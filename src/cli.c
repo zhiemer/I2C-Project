@@ -3,33 +3,27 @@
 #include <windows.h>
 #include <wlanapi.h>
 
-#define RED     "\x1b[31m"
-#define GREEN     "\x1b[32m"
-#define BLUE     "\x1b[34m"
-#define ORANGE     "\x1b[38;2;255;165;0m"
-#define RESET   "\x1b[0m"
+#define RED "\x1b[31m"
+#define GREEN "\x1b[32m"
+#define BLUE "\x1b[34m"
+#define ORANGE "\x1b[38;2;255;165;0m"
+#define RESET "\x1b[0m"
 
 #define ARRAY_SIZE(arr) (sizeof(arr) / sizeof((arr)[0]))
 
 // Argument-Function declaration
-static void help(void *);
-static void enumInterface(void *);
-static void selectInterface(void *);
-static void scan(void *);
-static void setScanTime(void *);
-static void selectNetwork(void *);
-static void selectAccessPoint(void *);
+static void help(const struct HandlerCTX *);
+static void enumInterface(const struct HandlerCTX *);
+static void selectInterface(const struct HandlerCTX *);
+static void scan(const struct HandlerCTX *);
+static void setScanTime(const struct HandlerCTX *);
+static void selectNetwork(const struct HandlerCTX *);
+static void selectAccessPoint(const struct HandlerCTX *);
 //
 
-struct HandlerContext{
-    const struct Argument *args;
-    size_t argCount;
-    const char *value; //NULL für Flags
-};
-
 int main (int argc, char *argv[]) {
-    static struct Argument args[] = {
-        {"--help", "-h", "Lists available options.", FLAG, help},
+    const static struct Argument args[] = {
+        {"--help", "-h", "Lists available options.", HELP, help},
         {"--enum-interfaces", "-ei", "Lists all Wifi-Interfaces", FLAG, enumInterface},
         {"--select-interface", "-si", "Select a Interface", OPTION, selectInterface},
         {"--scan", "-s", "Scan Network and all its Access-Points", FLAG, scan},
@@ -48,30 +42,40 @@ int main (int argc, char *argv[]) {
  * @param argc      amount of arguments on program call
  * @param argv      array of arguments on program call
  * @param args      array of predefined Argument structure to handle
- * @param argCount  size of predefined Argument structure array
+ * @param arg_count  size of predefined Argument structure array
  * @return Error-Code 0 on success.
  */
-int argHandler(int argc, char *argv[], struct Argument const *args, size_t argCount) {
+int argHandler(int argc, char *argv[], struct Argument const *args, size_t arg_count) {
+    struct HandlerCTX handler_ctx = {
+        NULL,
+        0
+    };
+
     // starting by second index (first is the binary)
     for (int i = 1; i < argc; i++) {
-        const int args_i = getArgument(argv[i], args, argCount);
+        const int args_i = getArgument(argv[i], args, arg_count);
+        const struct Argument *arg = &args[args_i];
 
         if (args_i == -1) {
             printf(RED "Invalid argument: %s\nUse -h to show available commands\n" RESET, argv[i]);
             continue;
+            // return 1;
         }
-        //args[args_i].handler(args);
-        const struct Argument *arg = &args[args_i];
-        struct HandlerContext context = {args, argCount, NULL};
+
+        if (arg->type == HELP) {
+            handler_ctx.data = args;
+            handler_ctx.size = arg_count;
+        }
 
         if(arg->type == OPTION){
-            if(i + 1 >= argc || getArgument(argv[i+1], args, argCount) >= 0){
+            // maybe Multiple Values
+            if(i + 1 >= argc || getArgument(argv[i+1], args, arg_count) >= 0){
                 fprintf(stderr, "Missing value for %s\n", argv[i]);
                 return 1;
             }
-            context.value = argv[++i];
+            handler_ctx.data = argv[++i];
         }
-        arg->handler(&context);
+        arg->handler(&handler_ctx);
     }
     return 0;
 }
@@ -81,11 +85,11 @@ int argHandler(int argc, char *argv[], struct Argument const *args, size_t argCo
  *
  * @param arg           the argument
  * @param args          the Argument structure array
- * @param argCount      size of the array
+ * @param arg_count      size of the array
  * @return Index of the argument inside Argument structure array. If not found -1.
  */
-int getArgument(char arg[], struct Argument const *args, size_t argCount) {
-    for (int i = 0; i < argCount; i++) {
+int getArgument(const char *arg, const struct Argument *args, size_t arg_count) {
+    for (int i = 0; i < arg_count; i++) {
         if (strcmp(args[i].param, arg) == 0 || strcmp(args[i].shortParam, arg) == 0) {
             return i;
         }
@@ -96,19 +100,18 @@ int getArgument(char arg[], struct Argument const *args, size_t argCount) {
 /**
  * @brief Displays a brief summary of the commands usage
  *
- * @param data the Argument structure array
+ * @param handler_ctx the Argument structure array
  */
-void help(void *data) {
-    const struct HandlerContext *context = data;
-    const struct Argument *args = context->args;
+void help(const struct HandlerCTX *handler_ctx) {
     printf( "Usage: " BLUE "wifi-manager.exe " ORANGE "[OPTION]" RESET "... " GREEN "[VALUE]\n" RESET
         "CLI-Tool to manage Wifi-Connections. Select / enumerate Interfaces, Networks or Access-Points.\n\n"
         "Arguments:\n");
 
-    for(size_t i = 0; i < context->argCount; ++i){
+    const struct Argument *args = (struct Argument *) handler_ctx->data;
+    for (size_t i = 0; i < handler_ctx->size; i++) {
         printf(ORANGE "%s" RESET ",\t " ORANGE "%-20s" GREEN" %-10s" RESET "%s \n", args[i].shortParam, args[i].param,
-            args[i].type == OPTION ? "[VALUE]" : "",
-            args[i].description);
+        args[i].type == OPTION ? "[VALUE]" : "",
+        args[i].description);
     }
 }
 
@@ -117,11 +120,9 @@ void help(void *data) {
  *
  * Prints the interfaces to stdout and reports Windows API errors to stderr.
  *
- * @param data Unused. Required by the CLI handler signature.
+ * @param handler_ctx Unused. Required by the CLI handler signature.
  */
-
- void enumInterface(void *data) {
-    (void) data;
+ void enumInterface(const struct HandlerCTX *handler_ctx) {
     HANDLE client = NULL;
     DWORD negotiatedVersion = 0;
     DWORD result = WlanOpenHandle(WLAN_API_MAKE_VERSION(2, 0), NULL, &negotiatedVersion, &client);
@@ -147,23 +148,22 @@ void help(void *data) {
     WlanCloseHandle(client, NULL);
 }
 
-void selectInterface(void *data) {
-    const struct HandlerContext *context = data;
-    printf("Select interface: %s\n", context->value);
+void selectInterface(const struct HandlerCTX *handler_ctx) {
+    printf("Select interface: %s\n", (char *) handler_ctx->data);
 }
 
-void scan(void *data) {
+void scan(const struct HandlerCTX *handler_ctx) {
     printf("Scan network:\n");
 }
 
-void setScanTime(void *data) {
+void setScanTime(const struct HandlerCTX *handler_ctx) {
     printf("Set scan time:\n");
 }
 
-void selectNetwork(void *data) {
+void selectNetwork(const struct HandlerCTX *handler_ctx) {
     printf("Select network:\n");
 }
 
-void selectAccessPoint(void *data) {
+void selectAccessPoint(const struct HandlerCTX *handler_ctx) {
     printf("Select access point:\n");
 }

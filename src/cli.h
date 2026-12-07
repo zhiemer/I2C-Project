@@ -5,10 +5,16 @@
 
 enum ArgumentType {
   OPTION,
-  FLAG
+  FLAG,
+  HELP
 };
 
-typedef void (*HandlerFunction)(void *);
+struct HandlerCTX {
+  const void *data;
+  size_t size;
+};
+
+typedef void (*HandlerFunction)(const struct HandlerCTX *);
 
 struct Argument {
   const char *param;
@@ -19,6 +25,6 @@ struct Argument {
 };
 
 int argHandler(int argc, char *argv[], struct Argument const *args, size_t argCount);
-int getArgument(char *arg, struct Argument const *args, size_t argCount);
+int getArgument(const char *arg, const struct Argument *args, size_t argCount);
 
 #endif
