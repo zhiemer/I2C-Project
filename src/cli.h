@@ -2,6 +2,8 @@
 #define CLI_H
 
 #include <stdio.h>
+#include <string.h>
+#include <windows.h>
 
 enum ArgumentType {
   OPTION,

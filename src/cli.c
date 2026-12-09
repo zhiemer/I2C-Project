@@ -1,7 +1,5 @@
 #include "cli.h"
-#include <string.h>
-#include <windows.h>
-#include <wlanapi.h>
+#include "wifi-interface.h"
 
 #define RED "\x1b[31m"
 #define GREEN "\x1b[32m"
@@ -32,6 +30,7 @@ int main (int argc, char *argv[]) {
         {"--select-accessp", "-sa", "Select specific Access-Point", OPTION, selectAccessPoint},
     };
 
+    atexit(cleanup);
     return argHandler(argc, argv, args, ARRAY_SIZE(args));
 }
 
@@ -116,36 +115,12 @@ void help(const struct HandlerCTX *handler_ctx) {
 }
 
 /**
- * @brief Lists enabled Wi-Fi interfaces with a number and description.
- *
- * Prints the interfaces to stdout and reports Windows API errors to stderr.
+ * @brief Calls enumerateInterface() of wifi-interface.
  *
  * @param handler_ctx Unused. Required by the CLI handler signature.
  */
  void enumInterface(const struct HandlerCTX *handler_ctx) {
-    HANDLE client = NULL;
-    DWORD negotiatedVersion = 0;
-    DWORD result = WlanOpenHandle(WLAN_API_MAKE_VERSION(2, 0), NULL, &negotiatedVersion, &client);
-
-    if(result != ERROR_SUCCESS){
-        fprintf(stderr, "WlanOpenHandle failed (error %lu). \n", result);
-        return;
-    }
-
-    WLAN_INTERFACE_INFO_LIST *interfaces = NULL;
-    result = WlanEnumInterfaces(client, NULL, &interfaces);
-
-    if(interfaces->dwNumberOfItems == 0){
-        puts("No enabled Wi-Fi interfaces found.");
-    }else{
-        puts("Wi-Fi interfaces:");
-        for(DWORD i = 0; i < interfaces->dwNumberOfItems; ++i){
-            printf(" %lu. %ls\n", i + 1, interfaces->InterfaceInfo[i].strInterfaceDescription);
-        }
-    }
-    //The Native Wi-Fi API allocates the interface list.
-    WlanFreeMemory(interfaces);
-    WlanCloseHandle(client, NULL);
+    enumerateInterface();
 }
 
 void selectInterface(const struct HandlerCTX *handler_ctx) {

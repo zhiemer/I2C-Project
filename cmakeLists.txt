@@ -2,7 +2,8 @@ cmake_minimum_required(VERSION 3.21)
 project(wifi_manager LANGUAGES C)
 
 # Aus SOURCES entsteht unter Windows die Datei wifi-manager.exe.
-set(SOURCES src/cli.c)
+set(SOURCES src/cli.c
+        src/wifi-interface.c)
 
 add_executable(wifi-manager ${SOURCES})
 target_link_libraries(wifi-manager PRIVATE wlanapi)
