@@ -25,8 +25,9 @@ static HANDLE* getClientHandle() {
  * @brief Lists enabled Wi-Fi interfaces with a number and description.
  *
  * Prints the interfaces to stdout and reports Windows API errors to stderr.
+ * @return WLAN_INTERFACE_INFO_LIST* - Pointer to interfaces
  */
-void enumerateInterface() {
+WLAN_INTERFACE_INFO_LIST* enumerateInterface() {
     HANDLE client = getClientHandle();
 
     WLAN_INTERFACE_INFO_LIST *interfaces = NULL;
@@ -35,17 +36,7 @@ void enumerateInterface() {
         fprintf(stderr, "WlanEnumInterfaces failed (error %lu). \n", result);
         exit(1);
     }
-
-    if(interfaces->dwNumberOfItems == 0){
-        puts("No enabled Wi-Fi interfaces found.");
-    }else{
-        puts("Wi-Fi interfaces:");
-        for(DWORD i = 0; i < interfaces->dwNumberOfItems; ++i){
-            printf(" %lu. %ls\n", i + 1, interfaces->InterfaceInfo[i].strInterfaceDescription);
-        }
-    }
-    //The Native Wi-Fi API allocates the interface list.
-    WlanFreeMemory(interfaces);
+    return interfaces;
 }
 
 /**

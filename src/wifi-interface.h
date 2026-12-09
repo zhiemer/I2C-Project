@@ -5,7 +5,7 @@
 #include <windows.h>
 #include <wlanapi.h>
 
-void enumerateInterface();
+WLAN_INTERFACE_INFO_LIST* enumerateInterface();
 void cleanup(void);
 
 #endif //WIFI_INTERFACE_H

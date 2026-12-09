@@ -120,7 +120,17 @@ void help(const struct HandlerCTX *handler_ctx) {
  * @param handler_ctx Unused. Required by the CLI handler signature.
  */
  void enumInterface(const struct HandlerCTX *handler_ctx) {
-    enumerateInterface();
+     WLAN_INTERFACE_INFO_LIST *interfaces = enumerateInterface();
+    if(interfaces->dwNumberOfItems == 0){
+        puts("No enabled Wi-Fi interfaces found.");
+    }else{
+        puts("Wi-Fi interfaces:");
+        for(DWORD i = 0; i < interfaces->dwNumberOfItems; ++i){
+            printf(" %lu. %ls\n", i + 1, interfaces->InterfaceInfo[i].strInterfaceDescription);
+        }
+    }
+    //The Native Wi-Fi API allocates the interface list.
+    WlanFreeMemory(interfaces);
 }
 
 void selectInterface(const struct HandlerCTX *handler_ctx) {
