@@ -23,6 +23,7 @@ struct Argument {
   const char shortParam[4];
   const char *description;
   const enum ArgumentType type;
+  const char *optionDescription;
   const HandlerFunction handler;
 };
 

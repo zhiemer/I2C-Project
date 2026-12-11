@@ -1,4 +1,6 @@
 #include "cli.h"
+
+#include "helper.h"
 #include "wifi-interface.h"
 
 #define RED "\x1b[31m"
@@ -21,13 +23,12 @@ static void selectAccessPoint(const struct HandlerCTX *);
 
 int main (int argc, char *argv[]) {
     const static struct Argument args[] = {
-        {"--help", "-h", "Lists available options.", HELP, help},
-        {"--enum-interfaces", "-ei", "Lists all Wifi-Interfaces", FLAG, enumInterface},
-        {"--select-interface", "-si", "Select a Interface", OPTION, selectInterface},
-        {"--scan", "-s", "Scan Network and all its Access-Points", FLAG, scan},
-        {"--scan-time", "-t", "Specifies the scan-time in s (default 10s)", OPTION, setScanTime},
-        {"--select-network", "-sn", "Select Network", OPTION, selectNetwork},
-        {"--select-accessp", "-sa", "Select specific Access-Point", OPTION, selectAccessPoint},
+        {"--help", "-h", "Lists available options.", HELP, "", help},
+        {"--enum-interfaces", "-ei", "Lists all Wifi-Interfaces and its GUID", FLAG, "", enumInterface},
+        {"--scan", "-s", "Scan Network and all its Access-Points", OPTION,"[Interface-GUID]", scan},
+        {"--scan-time", "-t", "Specifies the scan-time in s (default 10s)", OPTION, "[Integer]", setScanTime},
+        {"--select-network", "-sn", "Select Network", OPTION, "[Network-GUID]", selectNetwork},
+        {"--select-accessp", "-sa", "Select specific Access-Point", OPTION, "[AP-GUID]", selectAccessPoint},
     };
 
     atexit(cleanup);
@@ -108,8 +109,8 @@ void help(const struct HandlerCTX *handler_ctx) {
 
     const struct Argument *args = (struct Argument *) handler_ctx->data;
     for (size_t i = 0; i < handler_ctx->size; i++) {
-        printf(ORANGE "%s" RESET ",\t " ORANGE "%-20s" GREEN" %-10s" RESET "%s \n", args[i].shortParam, args[i].param,
-        args[i].type == OPTION ? "[VALUE]" : "",
+        printf(ORANGE "%s" RESET ",\t " ORANGE "%-20s" GREEN" %-20s" RESET "%s \n", args[i].shortParam, args[i].param,
+        args[i].optionDescription,
         args[i].description);
     }
 }
@@ -126,7 +127,8 @@ void help(const struct HandlerCTX *handler_ctx) {
     }else{
         puts("Wi-Fi interfaces:");
         for(DWORD i = 0; i < interfaces->dwNumberOfItems; ++i){
-            printf(" %lu. %ls\n", i + 1, interfaces->InterfaceInfo[i].strInterfaceDescription);
+            printf(" %lu. %ls\t", i + 1, interfaces->InterfaceInfo[i].strInterfaceDescription);
+            printGUID(interfaces->InterfaceInfo[i].InterfaceGuid);
         }
     }
     //The Native Wi-Fi API allocates the interface list.

@@ -3,7 +3,8 @@ project(wifi_manager LANGUAGES C)
 
 # Aus SOURCES entsteht unter Windows die Datei wifi-manager.exe.
 set(SOURCES src/cli.c
-        src/wifi-interface.c)
+        src/wifi-interface.c
+        src/helper.c)
 
 add_executable(wifi-manager ${SOURCES})
 target_link_libraries(wifi-manager PRIVATE wlanapi)
