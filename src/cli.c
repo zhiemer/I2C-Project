@@ -14,7 +14,6 @@
 // Argument-Function declaration
 static void help(const struct HandlerCTX *);
 static void enumInterface(const struct HandlerCTX *);
-static void selectInterface(const struct HandlerCTX *);
 static void scan(const struct HandlerCTX *);
 static void setScanTime(const struct HandlerCTX *);
 static void selectNetwork(const struct HandlerCTX *);
@@ -57,9 +56,8 @@ int argHandler(int argc, char *argv[], struct Argument const *args, size_t arg_c
         const struct Argument *arg = &args[args_i];
 
         if (args_i == -1) {
-            printf(RED "Invalid argument: %s\nUse -h to show available commands\n" RESET, argv[i]);
-            continue;
-            // return 1;
+            fprintf(stderr, RED "Invalid argument: %s\nUse -h to show available commands\n" RESET, argv[i]);
+            return 1;
         }
 
         if (arg->type == HELP) {
@@ -70,7 +68,7 @@ int argHandler(int argc, char *argv[], struct Argument const *args, size_t arg_c
         if(arg->type == OPTION){
             // maybe Multiple Values
             if(i + 1 >= argc || getArgument(argv[i+1], args, arg_count) >= 0){
-                fprintf(stderr, "Missing value for %s\n", argv[i]);
+                fprintf(stderr, RED "Missing value for %s\n" RESET, argv[i]);
                 return 1;
             }
             handler_ctx.data = argv[++i];
@@ -135,12 +133,11 @@ void help(const struct HandlerCTX *handler_ctx) {
     WlanFreeMemory(interfaces);
 }
 
-void selectInterface(const struct HandlerCTX *handler_ctx) {
-    printf("Select interface: %s\n", (char *) handler_ctx->data);
-}
-
 void scan(const struct HandlerCTX *handler_ctx) {
-    printf("Scan network:\n");
+    GUID interfaceGUID = parseGUID((char*) handler_ctx->data);
+    
+    printGUID(interfaceGUID);
+    //printf("Value: %s\n", (char*) handler_ctx->data);
 }
 
 void setScanTime(const struct HandlerCTX *handler_ctx) {

@@ -39,6 +39,11 @@ WLAN_INTERFACE_INFO_LIST* enumerateInterface() {
     return interfaces;
 }
 
+void scanNetworks(GUID interfaceGUID) {
+    HANDLE client = getClientHandle();
+    
+}
+
 /**
  * @brief Performs cleanup of registered Handlers, etc.
  *
