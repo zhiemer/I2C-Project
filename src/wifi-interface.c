@@ -7,7 +7,7 @@
  *
  * @return HANDLE - Singleton
  */
-static HANDLE* getClientHandle() {
+static HANDLE getClientHandle(void) {
     static HANDLE client = NULL;
     if (client == NULL) {
         DWORD negotiatedVersion = 0;
@@ -39,9 +39,37 @@ WLAN_INTERFACE_INFO_LIST* enumerateInterface() {
     return interfaces;
 }
 
-void scanNetworks(GUID interfaceGUID) {
+WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
     HANDLE client = getClientHandle();
+
+    WLAN_BSS_LIST *networks = null;
+
+    DWORD result = WlanScan(client, &interfaceGUID, NULL, NULL, NULL);
+
+    if(result != ERROR_SUCCESS) {
+        fprintf(stderr, "WlanScan failed (error %lu).\n", result);
+        exit(1);
+    }
     
+    //wait for scan to finish
+    Sleep(4000);
+
+    result = WlanGetNetworkBssList(
+        client,
+        &interfaceGUID,
+        NULL,
+        dot11_BSS_type_any,
+        FALSE,
+        NULL,
+        &networks
+    );
+
+    if(result != ERROR_SUCCESS){
+        fprint(stderr, "WlanGetNetworkBssList failed (error %lu).\n", result)
+        exit(1);
+    }
+
+    return networks;
 }
 
 /**

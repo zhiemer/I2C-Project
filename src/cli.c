@@ -53,12 +53,13 @@ int argHandler(int argc, char *argv[], struct Argument const *args, size_t arg_c
     // starting by second index (first is the binary)
     for (int i = 1; i < argc; i++) {
         const int args_i = getArgument(argv[i], args, arg_count);
-        const struct Argument *arg = &args[args_i];
 
         if (args_i == -1) {
             fprintf(stderr, RED "Invalid argument: %s\nUse -h to show available commands\n" RESET, argv[i]);
             return 1;
         }
+
+        const struct Argument *arg = &args[args_i];
 
         if (arg->type == HELP) {
             handler_ctx.data = args;
@@ -136,8 +137,37 @@ void help(const struct HandlerCTX *handler_ctx) {
 void scan(const struct HandlerCTX *handler_ctx) {
     GUID interfaceGUID = parseGUID((char*) handler_ctx->data);
     
-    printGUID(interfaceGUID);
-    //printf("Value: %s\n", (char*) handler_ctx->data);
+    puts("Scanning for Wi-Fi networks...");
+    
+    WLAN_BSS_LIST *networks = scanNetworks(interfaceGUID);
+
+    if(networks->dwNumberOfItems == 0){
+        puts("No Wi-Fi networks found.")
+    }
+    else{
+        puts("Available Wi-Fi networks:\n")
+
+        for(DWORD i=0; i < networks->dwNumberOfItems; i++){
+            WLAN_BSS_ENTRY *entry = &networks->wlanBssEntries[i];
+
+            printf(GREEN "%lu. %.*s\n" RESET,
+                i + 1,
+                (int) entry->dot11Ssid.uSSIDLength,
+                (char*) entry->dot11Ssid.ucSSID);
+
+            printf("   BSSID: %02X:%02X:%02X:%02X:%02X:%02X\n",
+                entry->dot11Bssid[0], entry->dot11Bssid[1],
+                entry->dot11Bssid[2], entry->dot11Bssid[3],
+                entry->dot11Bssid[4], entry->dot11Bssid[5]);
+
+            printf("   Signal: %ld dBm\n", entry->lRssi);
+            printf("   Quality: %lu%%\n", entry->uLinkQuality);
+            printf("   Frequency: %lu MHz\n\n",
+                entry->ulChCenterFrequency / 1000);
+        }
+    }
+
+    WlanFreeMemory(networks);
 }
 
 void setScanTime(const struct HandlerCTX *handler_ctx) {

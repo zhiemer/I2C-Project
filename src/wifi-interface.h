@@ -6,7 +6,7 @@
 #include <wlanapi.h>
 
 WLAN_INTERFACE_INFO_LIST* enumerateInterface();
-void scanNetworks(GUID interfaceGUID);
+WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID);
 void cleanup(void);
 
 #endif //WIFI_INTERFACE_H
