@@ -14,7 +14,7 @@ static HANDLE getClientHandle(void) {
         DWORD result = WlanOpenHandle(WLAN_API_MAKE_VERSION(2, 0), NULL, &negotiatedVersion, &client);
 
         if(result != ERROR_SUCCESS){
-            fprintf(stderr, "WlanOpenHandle failed (error %lu). \n", result);
+            printError("WlanOpenHandle", result);
             exit(1);
         }
     }
@@ -33,7 +33,7 @@ WLAN_INTERFACE_INFO_LIST* enumerateInterface() {
     WLAN_INTERFACE_INFO_LIST *interfaces = NULL;
     DWORD result = WlanEnumInterfaces(client, NULL, &interfaces);
     if(result != ERROR_SUCCESS) {
-        fprintf(stderr, "WlanEnumInterfaces failed (error %lu). \n", result);
+        printError("WlanEnumInterfaces", result);
         exit(1);
     }
     return interfaces;
@@ -42,12 +42,16 @@ WLAN_INTERFACE_INFO_LIST* enumerateInterface() {
 WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
     HANDLE client = getClientHandle();
 
-    WLAN_BSS_LIST *networks = null;
+    WLAN_BSS_LIST *networks = NULL;
 
     DWORD result = WlanScan(client, &interfaceGUID, NULL, NULL, NULL);
 
     if(result != ERROR_SUCCESS) {
-        fprintf(stderr, "WlanScan failed (error %lu).\n", result);
+        printError("WlanScan", result);
+        if (result == ERROR_ACCESS_DENIED) {
+            fprintf(stderr, "Try enabling Location-Services in Settings:\t(Settings > Privacy & Security > Location)\n"
+                            "Turn on:\n\tLocation service\n\tLet apps access your location\n\tLet desktop apps access your location");
+        }
         exit(1);
     }
     
@@ -65,11 +69,29 @@ WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
     );
 
     if(result != ERROR_SUCCESS){
-        fprint(stderr, "WlanGetNetworkBssList failed (error %lu).\n", result)
+        printError("WlanGetNetworkBssList", result);
+        if (result == ERROR_ACCESS_DENIED) {
+            fprintf(stderr, "Try enabling Location-Services in Settings:\t(Settings > Privacy & Security > Location)\n"
+                            "Turn on:\n\tLocation service\n\tLet apps access your location\n\tLet desktop apps access your location");
+        }
         exit(1);
     }
 
     return networks;
+}
+
+
+void printError(const char *function, DWORD code)
+{
+    wchar_t msg[512];
+    DWORD len = FormatMessageW(
+        FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+        NULL, code, 0, msg, ARRAYSIZE(msg), NULL);
+
+    if (len > 0)
+        fwprintf(stderr, L"\n%hs failed (%lu): %ls\n", function, code, msg);
+    else
+        fprintf(stderr, "\n%s failed (%lu)\n\n", function, code);
 }
 
 /**

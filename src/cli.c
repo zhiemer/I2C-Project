@@ -142,10 +142,10 @@ void scan(const struct HandlerCTX *handler_ctx) {
     WLAN_BSS_LIST *networks = scanNetworks(interfaceGUID);
 
     if(networks->dwNumberOfItems == 0){
-        puts("No Wi-Fi networks found.")
+        puts("No Wi-Fi networks found.");
     }
     else{
-        puts("Available Wi-Fi networks:\n")
+        puts("Available Wi-Fi networks:\n");
 
         for(DWORD i=0; i < networks->dwNumberOfItems; i++){
             WLAN_BSS_ENTRY *entry = &networks->wlanBssEntries[i];
