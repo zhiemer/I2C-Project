@@ -14,7 +14,8 @@
 // Argument-Function declaration
 static void help(const struct HandlerCTX *);
 static void enumInterface(const struct HandlerCTX *);
-static void scan(const struct HandlerCTX *);
+static void listNetwork(const struct HandlerCTX *);
+static void listAccessPoint(const struct HandlerCTX *);
 static void setScanTime(const struct HandlerCTX *);
 static void selectNetwork(const struct HandlerCTX *);
 static void selectAccessPoint(const struct HandlerCTX *);
@@ -24,7 +25,8 @@ int main (int argc, char *argv[]) {
     const static struct Argument args[] = {
         {"--help", "-h", "Lists available options.", HELP, "", help},
         {"--enum-interfaces", "-ei", "Lists all Wifi-Interfaces and its GUID", FLAG, "", enumInterface},
-        {"--scan", "-s", "Scan Network and all its Access-Points", OPTION,"[Interface-GUID]", scan},
+        {"--list-networks", "-ln", "Scan Network", OPTION,"[Interface-GUID]", listNetwork},
+        {"--list-accessp", "-la", "Scan for Access-Points in a Network", OPTION,"[SSID]", listAccessPoint},
         {"--scan-time", "-t", "Specifies the scan-time in s (default 10s)", OPTION, "[Integer]", setScanTime},
         {"--select-network", "-sn", "Select Network", OPTION, "[Network-GUID]", selectNetwork},
         {"--select-accessp", "-sa", "Select specific Access-Point", OPTION, "[AP-GUID]", selectAccessPoint},
@@ -134,12 +136,59 @@ void help(const struct HandlerCTX *handler_ctx) {
     WlanFreeMemory(interfaces);
 }
 
-void scan(const struct HandlerCTX *handler_ctx) {
+void listNetwork(const struct HandlerCTX *handler_ctx) {
     GUID interfaceGUID = parseGUID((char*) handler_ctx->data);
     
     puts("Scanning for Wi-Fi networks...");
-    
-    WLAN_BSS_LIST *networks = scanNetworks(interfaceGUID);
+    WLAN_AVAILABLE_NETWORK_LIST *networks = scanNetworks(interfaceGUID);
+    if(networks->dwNumberOfItems == 0) {
+        printf(RED"No Wi-Fi networks found."RESET);
+    }
+    else {
+        puts("Available Wi-Fi networks:\n");
+
+        for(DWORD i=0; i < networks->dwNumberOfItems; i++){
+            WLAN_AVAILABLE_NETWORK  *entry = &networks->Network[i];
+
+            // SSID
+            printf(GREEN "%lu. %.*s\n" RESET,
+                i + 1,
+                (int) entry->dot11Ssid.uSSIDLength,
+                (char*) entry->dot11Ssid.ucSSID);
+            //Profile
+            printf("   Saved Configuration (Profile): "BLUE"%ls"RESET"\n", entry->strProfileName);
+            // Available Access-Points
+            printf("   Available Access-Points: %lu\n", entry->uNumberOfBssids);
+            // Lists Reason why you cant connect
+            if (entry->bNetworkConnectable == TRUE) {
+                printf("   Connectable: "GREEN"yes\n"RESET);
+            } else {
+                printf("   Connectable: "RED"no\n"RESET);
+                WCHAR reason[256];
+                DWORD result = WlanReasonCodeToString(entry->wlanNotConnectableReason, ARRAYSIZE(reason), reason, NULL);
+                if (result == ERROR_SUCCESS) {
+                    printf("   Reason: %ls\n", reason);
+                } else {
+                    printf("   Reason: 0x%lx (lookup failed: %lu)\n",
+                           entry->wlanNotConnectableReason, result);
+                }
+            }
+            // Signal Quality in % & dBm
+            int rssi = (int)entry->wlanSignalQuality / 2 - 100;
+            printf("   Signal Quality: %lu%% (%d dBm)\n", entry->wlanSignalQuality, rssi);
+            // Active Security
+            if (entry->bSecurityEnabled == TRUE) {
+                printf("   Security: "GREEN"yes\n"RESET);
+            } else {
+                printf("   Security: "RED"no\n"RESET);
+            }
+        }
+    }
+    WlanFreeMemory(networks);
+}
+
+void listAccessPoint(const struct HandlerCTX *handler_ctx) {
+    /*WLAN_BSS_LIST *networks = scanNetworks(interfaceGUID);
 
     if(networks->dwNumberOfItems == 0){
         puts("No Wi-Fi networks found.");
@@ -165,9 +214,7 @@ void scan(const struct HandlerCTX *handler_ctx) {
             printf("   Frequency: %lu MHz\n\n",
                 entry->ulChCenterFrequency / 1000);
         }
-    }
-
-    WlanFreeMemory(networks);
+    }*/
 }
 
 void setScanTime(const struct HandlerCTX *handler_ctx) {

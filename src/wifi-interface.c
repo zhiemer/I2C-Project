@@ -39,10 +39,11 @@ WLAN_INTERFACE_INFO_LIST* enumerateInterface() {
     return interfaces;
 }
 
-WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
+WLAN_AVAILABLE_NETWORK_LIST* scanNetworks(GUID interfaceGUID) {
     HANDLE client = getClientHandle();
 
-    WLAN_BSS_LIST *networks = NULL;
+    //WLAN_BSS_LIST *networks = NULL;
+    WLAN_AVAILABLE_NETWORK_LIST *networks2 = NULL;
 
     DWORD result = WlanScan(client, &interfaceGUID, NULL, NULL, NULL);
 
@@ -58,6 +59,13 @@ WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
     //wait for scan to finish
     Sleep(4000);
 
+    result = WlanGetAvailableNetworkList(
+        client,
+        &interfaceGUID,
+        WLAN_AVAILABLE_NETWORK_INCLUDE_ALL_ADHOC_PROFILES,
+        NULL,
+        &networks2);
+    /*
     result = WlanGetNetworkBssList(
         client,
         &interfaceGUID,
@@ -66,7 +74,7 @@ WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
         FALSE,
         NULL,
         &networks
-    );
+    );*/
 
     if(result != ERROR_SUCCESS){
         printError("WlanGetNetworkBssList", result);
@@ -77,7 +85,7 @@ WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
         exit(1);
     }
 
-    return networks;
+    return networks2;
 }
 
 
