@@ -18,12 +18,10 @@ void printGUID(GUID guid) {
  * @param str to parse
  * @return GUID - parsed GUID
  */
-GUID parseGUID(char *str) {
-    GUID guid;
-    HRESULT hr = UuidFromString((RPC_CSTR) str, &guid);
+bool parseGUID(const char *str, GUID *guid) {
+    HRESULT hr = UuidFromString((RPC_CSTR) str, guid);
     if (hr == RPC_S_INVALID_STRING_UUID) {
-        fprintf(stderr, "Failed to parse GUID %s\n", str);
-        exit(1);
+        return false;
     }
-    return guid;
+    return true;
 }

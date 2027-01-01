@@ -135,11 +135,18 @@ void help(const struct HandlerCTX *handler_ctx) {
 }
 
 void scan(const struct HandlerCTX *handler_ctx) {
-    GUID interfaceGUID = parseGUID((char*) handler_ctx->data);
-    
+    GUID interfaceGUID;
+    char *str = (char*) handler_ctx->data;
+
+    const bool result = parseGUID(str, &interfaceGUID);
+    if (!result) {
+        fprintf(stderr, "Failed to parse GUID %s\n", str);
+        exit(1);
+    }
+
     puts("Scanning for Wi-Fi networks...");
     
-    WLAN_BSS_LIST *networks = scanNetworks(interfaceGUID);
+    WLAN_BSS_LIST *networks = scanNetworks(&interfaceGUID);
 
     if(networks->dwNumberOfItems == 0){
         puts("No Wi-Fi networks found.");

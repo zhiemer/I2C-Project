@@ -39,12 +39,12 @@ WLAN_INTERFACE_INFO_LIST* enumerateInterface() {
     return interfaces;
 }
 
-WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
+WLAN_BSS_LIST* scanNetworks(GUID *interfaceGUID) {
     HANDLE client = getClientHandle();
 
     WLAN_BSS_LIST *networks = NULL;
 
-    DWORD result = WlanScan(client, &interfaceGUID, NULL, NULL, NULL);
+    DWORD result = WlanScan(client, interfaceGUID, NULL, NULL, NULL);
 
     if(result != ERROR_SUCCESS) {
         printError("WlanScan", result);
@@ -60,7 +60,7 @@ WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
 
     result = WlanGetNetworkBssList(
         client,
-        &interfaceGUID,
+        interfaceGUID,
         NULL,
         dot11_BSS_type_any,
         FALSE,
