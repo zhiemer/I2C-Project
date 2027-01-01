@@ -15,9 +15,8 @@
 static void help(const struct HandlerCTX *);
 static void enumInterface(const struct HandlerCTX *);
 static void scan(const struct HandlerCTX *);
-static void setScanTime(const struct HandlerCTX *);
 static void selectNetwork(const struct HandlerCTX *);
-static void selectAccessPoint(const struct HandlerCTX *);
+static void disconnect(const struct HandlerCTX *);
 //
 
 int main (int argc, char *argv[]) {
@@ -25,9 +24,8 @@ int main (int argc, char *argv[]) {
         {"--help", "-h", "Lists available options.", HELP, "", help},
         {"--enum-interfaces", "-ei", "Lists all Wifi-Interfaces and its GUID", FLAG, "", enumInterface},
         {"--scan", "-s", "Scan Network and all its Access-Points", OPTION,"[Interface-GUID]", scan},
-        {"--scan-time", "-t", "Specifies the scan-time in s (default 10s)", OPTION, "[Integer]", setScanTime},
         {"--select-network", "-sn", "Select Network", OPTION, "[Network-GUID]", selectNetwork},
-        {"--select-accessp", "-sa", "Select specific Access-Point", OPTION, "[AP-GUID]", selectAccessPoint},
+        {"--disconnect-network", "-dn", "Disconnect from current network", OPTION, "[Interface-GUID]", disconnect},
     };
 
     atexit(cleanup);
@@ -170,14 +168,17 @@ void scan(const struct HandlerCTX *handler_ctx) {
     WlanFreeMemory(networks);
 }
 
-void setScanTime(const struct HandlerCTX *handler_ctx) {
-    printf("Set scan time:\n");
-}
 
 void selectNetwork(const struct HandlerCTX *handler_ctx) {
     printf("Select network:\n");
 }
 
-void selectAccessPoint(const struct HandlerCTX *handler_ctx) {
-    printf("Select access point:\n");
+void disconnect(const struct HandlerCTX *handler_ctx){
+    GUID interfaceGUID = parseGUID((char*) handler_ctx->data);
+
+    puts("Disconnecting from Wif-Fi network...");
+
+    disconnectNetwork(interfaceGUID);
+
+    puts(GREEN "Disconnect request successful." RESET);
 }

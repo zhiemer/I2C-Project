@@ -95,6 +95,23 @@ void printError(const char *function, DWORD code)
 }
 
 /**
+ * @brief Disconnects the specified Wi-Fi interface
+ *        from its current network.
+ *
+ * @param interfaceGUID GUID of the Wi-Fi interface.
+ */
+void disconnectNetwork(GUID interfaceGUID){
+    HANDLE client = getClientHandle();
+
+    DWORD result = WlanDisconnect(client, &interfaceGUID, NULL);
+
+    if(result != ERROR_SUCCESS){
+        printError("WlanDisconnect", result);
+        exit(1);
+    }
+}
+
+/**
  * @brief Performs cleanup of registered Handlers, etc.
  *
  * This function has to be called in main() with atexit().
