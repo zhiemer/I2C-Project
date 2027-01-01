@@ -17,6 +17,7 @@ static void enumInterface(const struct HandlerCTX *);
 static void scan(const struct HandlerCTX *);
 static void selectNetwork(const struct HandlerCTX *);
 static void disconnect(const struct HandlerCTX *);
+static void status(const struct HandlerCTX *);
 //
 
 int main (int argc, char *argv[]) {
@@ -26,6 +27,7 @@ int main (int argc, char *argv[]) {
         {"--scan", "-s", "Scan Network and all its Access-Points", OPTION,"[Interface-GUID]", scan},
         {"--select-network", "-sn", "Select Network", OPTION, "[Network-GUID]", selectNetwork},
         {"--disconnect-network", "-dn", "Disconnect from current network", OPTION, "[Interface-GUID]", disconnect},
+        {"--status", "-st", "Show current Wi-Fi status", FLAG, "", status},
     };
 
     atexit(cleanup);
@@ -181,4 +183,61 @@ void disconnect(const struct HandlerCTX *handler_ctx){
     disconnectNetwork(interfaceGUID);
 
     puts(GREEN "Disconnect request successful." RESET);
+}
+
+void status(const struct HandlerCTX *handler_ctx){
+    (void)handler_ctx;
+
+    WLAN_INTERFACE_INFO_LIST *interfaces = enumerateInterface();
+
+    if(interfaces->dwNumberOfItems == 0){
+        puts("No Wi-Fi interfaces found.");
+    }
+
+    for (DWORD i = 0; i < interfaces->dwNumberOfItems; ++i){
+        WLAN_INTERFACE_INFO *adapter = &interfaces->InterfaceInfo[i];
+
+        printf("\nAdapter: %ls\n", adapter->strInterfaceDescription);
+
+        if(adapter->isState != wlan_interface_state_connected){
+            if(adapter->isState == wlan_interface_state_disconnected){
+                puts(RED "Status: Disconnected" RESET);
+            }else{
+                puts(ORANGE "Status: Not connected" RESET);
+            }
+
+            continue;
+        }
+
+        WLAN_CONNECTION_ATTRIBUTES *info = getConnectionInfo(adapter->InterfaceGuid);
+
+        if(info == NULL){
+            puts("Connection details unavailable");
+            continue;
+        }
+
+        WLAN_ASSOCIATION_ATTRIBUTES *ap = &info->wlanAssociationAttributes;
+
+        //Connection status
+        puts(GREEN "Status: Connected" RESET);
+
+         // SSID
+        printf("SSID: %.*s\n",
+            (int)ap->dot11Ssid.uSSIDLength,
+            (const char*)ap->dot11Ssid.ucSSID);
+
+        // BSSID
+        printf("BSSID: %02X:%02X:%02X:%02X:%02X:%02X\n",
+            ap->dot11Bssid[0],
+            ap->dot11Bssid[1],
+            ap->dot11Bssid[2],
+            ap->dot11Bssid[3],
+            ap->dot11Bssid[4],
+            ap->dot11Bssid[5]);
+
+        // Signal quality
+        printf("Quality: %lu%%\n", ap->wlanSignalQuality);
+
+        WlanFreeMemory(info);
+    }
 }

@@ -111,6 +111,23 @@ void disconnectNetwork(GUID interfaceGUID){
     }
 }
 
+WLAN_CONNECTION_ATTRIBUTES* getConnectionInfo(GUID interfaceGUID){
+    HANDLE client = getClientHandle();
+
+    DWORD size = 0;
+    PVOID data = NULL;
+
+    DWORD result = WlanQueryInterface(client, &interfaceGUID, wlan_intf_opcode_current_connection, NULL, &size, &data, NULL);
+
+    if(result != ERROR_SUCCESS){
+        printError("WlanQueryInterface", result);
+        return NULL;
+    }
+
+    return data;
+}
+
+
 /**
  * @brief Performs cleanup of registered Handlers, etc.
  *
