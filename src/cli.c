@@ -16,18 +16,57 @@ static void help(const struct HandlerCTX *);
 static void enumInterface(const struct HandlerCTX *);
 static void scan(const struct HandlerCTX *);
 static void setScanTime(const struct HandlerCTX *);
-static void selectNetwork(const struct HandlerCTX *);
-static void selectAccessPoint(const struct HandlerCTX *);
+static void connectAccessPoint(const struct HandlerCTX *);
 //
+// Event Listener & HANDLE
+static HANDLE done;
+
+static void CALLBACK onConnectEvent(PWLAN_NOTIFICATION_DATA data, PVOID ctx) {
+    if (data->NotificationSource != WLAN_NOTIFICATION_SOURCE_ACM)
+        return;
+
+    switch (data->NotificationCode) {
+        case wlan_notification_acm_connection_start:
+            printf("Connection Started...\n");
+            break;
+        case wlan_notification_acm_connection_attempt_fail:
+            printf(ORANGE"Connection Attempt Failure, Retry...\n"RESET);
+            break;
+        case wlan_notification_acm_disconnecting:
+            printf("Disconnecting Connection...\n");
+            break;
+        case wlan_notification_acm_disconnected:
+            printf(ORANGE"Connection Disconnected\n"RESET);
+            break;
+        case wlan_notification_acm_connection_complete:
+            PWLAN_CONNECTION_NOTIFICATION_DATA info = data->pData;
+
+            if (info->wlanReasonCode == WLAN_REASON_CODE_SUCCESS) {
+                printf(GREEN "Connected successfully to: "BLUE"%.*s\n" RESET,
+                (int) info->dot11Ssid.uSSIDLength,
+                (char*) info->dot11Ssid.ucSSID);
+            } else {
+                fprintf(stderr, RED"Connection FAILED: "RESET);
+                WCHAR buf[256] = {};
+                WlanReasonCodeToString(info->wlanReasonCode, 256, buf, NULL);
+                fwprintf(stderr, L"%s\n", buf);
+            }
+            SetEvent(done);
+        default:;
+            //printf("Unknown notification code: %lu\n", data->NotificationCode);
+    }
+}
+//
+
+
 
 int main (int argc, char *argv[]) {
     const static struct Argument args[] = {
-        {"--help", "-h", "Lists available options.", HELP, "", help},
-        {"--enum-interfaces", "-ei", "Lists all Wifi-Interfaces and its GUID", FLAG, "", enumInterface},
-        {"--scan", "-s", "Scan Network and all its Access-Points", OPTION,"[Interface-GUID]", scan},
-        {"--scan-time", "-t", "Specifies the scan-time in s (default 10s)", OPTION, "[Integer]", setScanTime},
-        {"--select-network", "-sn", "Select Network", OPTION, "[Network-GUID]", selectNetwork},
-        {"--select-accessp", "-sa", "Select specific Access-Point", OPTION, "[AP-GUID]", selectAccessPoint},
+        {"--help", "-h", "Lists available options.", HELP, 0, "", help},
+        {"--enum-interfaces", "-ei", "Lists all Wifi-Interfaces and its GUID", FLAG, 0, "", enumInterface},
+        {"--scan", "-s", "Scan Network and all its Access-Points", OPTION, 1,"[Interface-GUID]", scan},
+        {"--scan-time", "-t", "Specifies the scan-time in s (default 10s)", OPTION, 1, "[Integer]", setScanTime},
+        {"--connect", "-c", "Connect to an Access-Point", OPTION, 3, "[Interface-GUID] [BSSID]\n\t\t\t      [Profile Name]\t       ", connectAccessPoint},
     };
 
     atexit(cleanup);
@@ -66,13 +105,19 @@ int argHandler(int argc, char *argv[], struct Argument const *args, size_t arg_c
             handler_ctx.size = arg_count;
         }
 
-        if(arg->type == OPTION){
-            // maybe Multiple Values
-            if(i + 1 >= argc || getArgument(argv[i+1], args, arg_count) >= 0){
-                fprintf(stderr, RED "Missing value for %s\n" RESET, argv[i]);
-                return 1;
+        if(arg->type == OPTION) {
+            const char *optionName = argv[i];
+            const int firstValueIndex = i + 1;
+
+            for (int j = 0; j < arg->expectedValueNumber; j++) {
+                if (i + 1 >= argc || getArgument(argv[i+1], args, arg_count) >= 0) {
+                    fprintf(stderr, RED "Missing value for %s\n" RESET, optionName);
+                    return 1;
+                }
+                i++;
             }
-            handler_ctx.data = argv[++i];
+            handler_ctx.data = &argv[firstValueIndex];
+            handler_ctx.size = arg->expectedValueNumber;
         }
         arg->handler(&handler_ctx);
     }
@@ -108,7 +153,7 @@ void help(const struct HandlerCTX *handler_ctx) {
 
     const struct Argument *args = (struct Argument *) handler_ctx->data;
     for (size_t i = 0; i < handler_ctx->size; i++) {
-        printf(ORANGE "%s" RESET ",\t " ORANGE "%-20s" GREEN" %-20s" RESET "%s \n", args[i].shortParam, args[i].param,
+        printf(ORANGE "%s" RESET ",\t " ORANGE "%-20s" GREEN" %-25s" RESET "%s \n", args[i].shortParam, args[i].param,
         args[i].optionDescription,
         args[i].description);
     }
@@ -135,27 +180,83 @@ void help(const struct HandlerCTX *handler_ctx) {
 }
 
 void scan(const struct HandlerCTX *handler_ctx) {
+    char *str = ((char**) handler_ctx->data)[0];
     GUID interfaceGUID;
-    char *str = (char*) handler_ctx->data;
 
     const bool result = parseGUID(str, &interfaceGUID);
     if (!result) {
-        fprintf(stderr, "Failed to parse GUID %s\n", str);
+        fprintf(stderr, "Failed to parse GUID: %s\n", str);
         exit(1);
     }
 
     puts("Scanning for Wi-Fi networks...");
-    
-    WLAN_BSS_LIST *networks = scanNetworks(&interfaceGUID);
 
-    if(networks->dwNumberOfItems == 0){
+    struct ScanResult scan_result = scanNetworks(&interfaceGUID);
+    WLAN_BSS_LIST *bss_list = scan_result.bss_list;
+    WLAN_AVAILABLE_NETWORK_LIST *network_list = scan_result.network_list;
+
+    if(bss_list->dwNumberOfItems == 0 || network_list->dwNumberOfItems == 0) {
         puts("No Wi-Fi networks found.");
     }
     else{
         puts("Available Wi-Fi networks:\n");
-
-        for(DWORD i=0; i < networks->dwNumberOfItems; i++){
-            WLAN_BSS_ENTRY *entry = &networks->wlanBssEntries[i];
+        int c1 = 0;
+        for(DWORD i=0; i < network_list->dwNumberOfItems; i++) {
+            /* Network List */
+            WLAN_AVAILABLE_NETWORK  *network = &network_list->Network[i];
+            //skip if same SSID with Profile exists
+            if (isDuplicateNetwork(network_list, i)) continue;
+            //SSID
+            printf(GREEN "%d. %.*s\n" RESET,
+            ++c1,
+            (int) network->dot11Ssid.uSSIDLength,
+            (char*) network->dot11Ssid.ucSSID);
+            //Profile
+            printf("   Saved Configuration (Profile): "BLUE"%ls"RESET"\n", network->strProfileName);
+            // Active Security
+            if (network->bSecurityEnabled == TRUE) {
+                printf("   Security: "GREEN"yes\n"RESET);
+            } else {
+                printf("   Security: "RED"no\n"RESET);
+            }
+            //connectable
+            if (network->bNetworkConnectable == TRUE) {
+                    printf("   Connectable: "GREEN"yes\n"RESET);
+            } else {
+                printf("   Connectable: "RED"no\n"RESET);
+                WCHAR reason[256];
+                DWORD response = WlanReasonCodeToString(network->wlanNotConnectableReason, ARRAYSIZE(reason), reason, NULL);
+                if (response == ERROR_SUCCESS) {
+                    printf("   Reason: %ls\n", reason);
+                } else {
+                    printf("   Reason: 0x%lx (lookup failed: %lu)\n",
+                    network->wlanNotConnectableReason, response);
+                }
+            }
+            //Number of AP
+            printf("   Available Access-Points: %lu\n", network->uNumberOfBssids);
+            int c2 = 0;
+            /* BSS List */
+            for (DWORD j = 0; j < bss_list->dwNumberOfItems; j++) {
+                WLAN_BSS_ENTRY *entry = &bss_list->wlanBssEntries[j];
+                //only AP for current Network
+                if (isSameSSID(&entry->dot11Ssid, &network->dot11Ssid)) {
+                    //BSSID
+                    printf("\t%d. BSSID: "ORANGE"%02X:%02X:%02X:%02X:%02X:%02X\n"RESET,
+                        ++c2,
+                        entry->dot11Bssid[0], entry->dot11Bssid[1],
+                        entry->dot11Bssid[2], entry->dot11Bssid[3],
+                        entry->dot11Bssid[4], entry->dot11Bssid[5]);
+                    //Signal Strength & Quality
+                    printf("\t   Signal: %ld dBm\n", entry->lRssi);
+                    printf("\t   Quality: %lu%%\n", entry->uLinkQuality);
+                    printf("\t   Frequency: "BLUE"%lu MHz\n"RESET,
+                        entry->ulChCenterFrequency / 1000);
+                }
+            }
+        }
+        /*for(DWORD i=0; i < bss_list->dwNumberOfItems; i++){
+            WLAN_BSS_ENTRY *entry = &bss_list->wlanBssEntries[i];
 
             printf(GREEN "%lu. %.*s\n" RESET,
                 i + 1,
@@ -171,20 +272,76 @@ void scan(const struct HandlerCTX *handler_ctx) {
             printf("   Quality: %lu%%\n", entry->uLinkQuality);
             printf("   Frequency: %lu MHz\n\n",
                 entry->ulChCenterFrequency / 1000);
-        }
+        }*/
     }
 
-    WlanFreeMemory(networks);
+    WlanFreeMemory(bss_list);
 }
 
 void setScanTime(const struct HandlerCTX *handler_ctx) {
     printf("Set scan time:\n");
 }
 
-void selectNetwork(const struct HandlerCTX *handler_ctx) {
-    printf("Select network:\n");
-}
+void connectAccessPoint(const struct HandlerCTX *handler_ctx) {
+    char **values = (char**) handler_ctx->data;
+    GUID interfaceGUID;
+    DOT11_MAC_ADDRESS mac;
 
-void selectAccessPoint(const struct HandlerCTX *handler_ctx) {
-    printf("Select access point:\n");
+    bool result = parseGUID(values[0], &interfaceGUID);
+    if (!result) {
+        fprintf(stderr, "Failed to parse GUID: %s\n", values[0]);
+        exit(1);
+    }
+
+    result = parseBSSID(values[1], &mac);
+    if (!result) {
+        fprintf(stderr, "Failed to parse BSSID: %s\n", values[1]);
+        exit(1);
+    }
+
+    struct ScanResult scan_result = scanNetworks(&interfaceGUID);
+    WLAN_BSS_LIST *bss_list = scan_result.bss_list;
+
+    if(bss_list->dwNumberOfItems == 0){
+        fprintf(stderr, "No Access-Points found. Something went wrong.\n");
+    } else {
+        for(DWORD i=0; i < bss_list->dwNumberOfItems; i++) {
+            WLAN_BSS_ENTRY *entry = &bss_list->wlanBssEntries[i];
+            if (memcmp(entry->dot11Bssid, mac, sizeof(DOT11_MAC_ADDRESS)) == 0) {
+                // Convert profile to LPCWSTR
+                WCHAR profile[WLAN_MAX_NAME_LENGTH];
+                if (MultiByteToWideChar(CP_ACP, 0, values[2], -1, profile, WLAN_MAX_NAME_LENGTH) == 0) {
+                    DWORD err = GetLastError();
+                    fprintf(stderr, "Conversion failed: %lu\n", err);
+                }
+
+                DOT11_BSSID_LIST bssid_list = {
+                    NDIS_OBJECT_TYPE_DEFAULT,
+                    DOT11_BSSID_LIST_REVISION_1,
+                    sizeof(DOT11_BSSID_LIST),
+                    1,
+                    1,
+                };
+                memcpy(bssid_list.BSSIDs, mac, sizeof(DOT11_MAC_ADDRESS));
+
+                WLAN_CONNECTION_PARAMETERS param = {
+                    0,
+                    profile,
+                    &entry->dot11Ssid,
+                    &bssid_list,
+                    entry->dot11BssType,
+                    0,
+                };
+                done = CreateEventW(NULL, TRUE, FALSE, NULL);
+                registerListener(WLAN_NOTIFICATION_SOURCE_ACM, onConnectEvent);
+
+                connectToAccessPoint(&interfaceGUID, &param);
+                WaitForSingleObject(done, 30000);
+
+                WlanFreeMemory(bss_list);
+                return;
+            }
+        }
+        fprintf(stderr, "No Access-Points found with this BSSID: %s\n", values[1]);
+    }
 }

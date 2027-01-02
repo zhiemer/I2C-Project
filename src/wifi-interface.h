@@ -5,8 +5,15 @@
 #include <windows.h>
 #include <wlanapi.h>
 
+struct ScanResult {
+    WLAN_BSS_LIST *bss_list;
+    WLAN_AVAILABLE_NETWORK_LIST *network_list;
+};
+
 WLAN_INTERFACE_INFO_LIST* enumerateInterface();
-WLAN_BSS_LIST* scanNetworks(GUID *interfaceGUID);
+struct ScanResult scanNetworks(GUID *interfaceGUID);
+void connectToAccessPoint(GUID *interfaceGUID, PWLAN_CONNECTION_PARAMETERS pConnectionParameters);
+void registerListener(DWORD notifSource, WLAN_NOTIFICATION_CALLBACK notifCallback);
 void printError(const char *what, DWORD code);
 void cleanup(void);
 
