@@ -59,9 +59,6 @@ static void CALLBACK onConnectEvent(PWLAN_NOTIFICATION_DATA data, PVOID ctx) {
             //printf("Unknown notification code: %lu\n", data->NotificationCode);
     }
 }
-//
-
-
 
 int main (int argc, char *argv[]) {
     const static struct Argument args[] = {
@@ -410,6 +407,6 @@ void status(const struct HandlerCTX *handler_ctx) {
         printf("Quality: %lu%%\n", ap->wlanSignalQuality);
 
         WlanFreeMemory(info);
-        WlanFreeMemory(interfaces);
     }
+    WlanFreeMemory(interfaces);
 }
