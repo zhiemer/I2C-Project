@@ -26,6 +26,8 @@ This means Windows must have previously established a connection to this network
 
 With the `--scan (-s)` argument, you can list the networks and see if you have `Network-Profiles` for these networks.
 
+Additionally you may also use this .exe only as an windows administrator, since some function might need elevated privileges.
+
 ## Conditions
 To have the `--scan (-s)` argument work, you have to enable Location-Service in your Windows settings. The correct settings are:
 (Settings > Privacy & Security > Location)
