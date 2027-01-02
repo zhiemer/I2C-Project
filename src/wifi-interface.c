@@ -39,12 +39,13 @@ WLAN_INTERFACE_INFO_LIST* enumerateInterface() {
     return interfaces;
 }
 
-WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
+struct ScanResult scanNetworks(GUID *interfaceGUID) {
     HANDLE client = getClientHandle();
 
-    WLAN_BSS_LIST *networks = NULL;
+    WLAN_BSS_LIST *bss_list = NULL;
+    WLAN_AVAILABLE_NETWORK_LIST *network_list = NULL;
 
-    DWORD result = WlanScan(client, &interfaceGUID, NULL, NULL, NULL);
+    DWORD result = WlanScan(client, interfaceGUID, NULL, NULL, NULL);
 
     if(result != ERROR_SUCCESS) {
         printError("WlanScan", result);
@@ -60,24 +61,55 @@ WLAN_BSS_LIST* scanNetworks(GUID interfaceGUID) {
 
     result = WlanGetNetworkBssList(
         client,
-        &interfaceGUID,
+        interfaceGUID,
         NULL,
         dot11_BSS_type_any,
         FALSE,
         NULL,
-        &networks
+        &bss_list
     );
 
     if(result != ERROR_SUCCESS){
         printError("WlanGetNetworkBssList", result);
-        if (result == ERROR_ACCESS_DENIED) {
-            fprintf(stderr, "Try enabling Location-Services in Settings:\t(Settings > Privacy & Security > Location)\n"
-                            "Turn on:\n\tLocation service\n\tLet apps access your location\n\tLet desktop apps access your location");
-        }
         exit(1);
     }
 
-    return networks;
+    result = WlanGetAvailableNetworkList(
+       client,
+       interfaceGUID,
+       WLAN_AVAILABLE_NETWORK_INCLUDE_ALL_ADHOC_PROFILES,
+       NULL,
+       &network_list);
+
+    if(result != ERROR_SUCCESS){
+        printError("WlanGetAvailableNetworkList", result);
+        exit(1);
+    }
+
+    struct ScanResult scan_result = {bss_list, network_list};
+    return scan_result;
+}
+
+void connectToAccessPoint(GUID *interfaceGUID, PWLAN_CONNECTION_PARAMETERS pConnectionParameters) {
+    HANDLE client = getClientHandle();
+
+    DWORD result = WlanConnect(client, interfaceGUID, pConnectionParameters, NULL);
+
+    if(result != ERROR_SUCCESS) {
+        printError("WlanConnect", result);
+        if (result == ERROR_ACCESS_DENIED) {
+            fprintf(stderr, "User has no execute Access on this Profile.");
+        }
+        exit(1);
+    }
+}
+
+void registerListener(DWORD notifSource, WLAN_NOTIFICATION_CALLBACK notifCallback) {
+    HANDLE client = getClientHandle();
+    DWORD result = WlanRegisterNotification(client, notifSource, TRUE, notifCallback, NULL, NULL, NULL);
+    if(result != ERROR_SUCCESS) {
+        printError("WlanRegisterNotification", result);
+    }
 }
 
 

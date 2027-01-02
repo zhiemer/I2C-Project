@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <stdbool.h>
 #include <windows.h>
 
 enum ArgumentType {
@@ -23,6 +24,7 @@ struct Argument {
   const char shortParam[4];
   const char *description;
   const enum ArgumentType type;
+  const int expectedValueNumber;
   const char *optionDescription;
   const HandlerFunction handler;
 };
