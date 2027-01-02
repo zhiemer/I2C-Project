@@ -410,6 +410,6 @@ void status(const struct HandlerCTX *handler_ctx) {
         printf("Quality: %lu%%\n", ap->wlanSignalQuality);
 
         WlanFreeMemory(info);
-        WlanFreeMemory(interfaces);
     }
+    WlanFreeMemory(interfaces);
 }
