@@ -329,6 +329,7 @@ void connectAccessPoint(const struct HandlerCTX *handler_ctx) {
                 WaitForSingleObject(done, 30000);
 
                 WlanFreeMemory(bss_list);
+                WlanFreeMemory(network_list);
                 return;
             }
         }
@@ -339,12 +340,12 @@ void connectAccessPoint(const struct HandlerCTX *handler_ctx) {
 }
 
 void disconnect(const struct HandlerCTX *handler_ctx){
-    char **values = (char**) handler_ctx->data;
+    char *str = ((char**) handler_ctx->data)[0];
     GUID interfaceGUID;
 
-    bool result = parseGUID(values[0], &interfaceGUID);
+    const bool result = parseGUID(str, &interfaceGUID);
     if (!result) {
-        fprintf(stderr, "Failed to parse GUID: %s\n", values[0]);
+        fprintf(stderr, "Failed to parse GUID: %s\n", str);
         exit(1);
     }
 
