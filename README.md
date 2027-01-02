@@ -1,6 +1,6 @@
 # I2C-Project:  Wifi-Manager
 This .exe is a cli-application.
-This means it is not a running application, instead you run the .exe with arguments which will then be executed.
+This means it is not a running application, instead you run the .exe with arguments in a terminal (like powershell or cmd) which will then be executed.
 
 Start the application with following command, which will print all available arguments:
 ```bash
